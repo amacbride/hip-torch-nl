@@ -7,13 +7,13 @@ __pycache__/
 # Auto-generated HIP kernel (hipify from .cu)
 csrc/*.hip
 
-# Development/test scripts (not for upstream)
-analyze_*.py
-benchmark_*.py
-setup_test.py
-test_*.py
-test_minimal.*
-nvidia_comparison_benchmark.py
+# Ad-hoc scratch scripts at the repo root (not the tests/ or benchmarks/ trees)
+/analyze_*.py
+/benchmark_*.py
+/setup_test.py
+/test_*.py
+/test_minimal.*
+/nvidia_comparison_benchmark.py
 
 # Performance comparison (informal docs)
 PERFORMANCE_COMPARISON.md
