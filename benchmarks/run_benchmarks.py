@@ -110,7 +110,7 @@ def bench_size(
         else:
             positions_cpu = positions.detach().cpu().to(torch.float32)
             cell_cpu = cell.detach().cpu().to(torch.float32)
-            pbc_cpu = pbc.detach().cpu()
+            pbc_cpu = bool(pbc.detach().cpu().all().item())
             cutoff_cpu = torch.tensor(cutoff, dtype=torch.float32)
             mapping, _ = standard_nl(positions_cpu, cell_cpu, pbc_cpu, cutoff_cpu)
             n_pairs = int(mapping.shape[1])

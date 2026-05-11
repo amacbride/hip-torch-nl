@@ -4,8 +4,8 @@ build/
 *.egg-info/
 __pycache__/
 
-# Auto-generated HIP kernel (hipify from .cu)
-csrc/*.hip
+# Auto-generated HIP kernel (hipify rewrites the .cu source on every build)
+*.hip
 
 # Ad-hoc scratch scripts at the repo root (not the tests/ or benchmarks/ trees)
 /analyze_*.py

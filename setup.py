@@ -18,14 +18,14 @@ if "CUDA_HOME" in os.environ:
     if not os.path.exists(cuda_home) or not os.path.exists(os.path.join(cuda_home, "bin")):
         del os.environ["CUDA_HOME"]
 
-# Find and set ROCM_HOME
+# Find and set ROCM_HOME. Do NOT set CUDA_HOME on a ROCm system: PyTorch's
+# BuildExtension treats a populated CUDA_HOME as a CUDA build and tries to
+# invoke nvcc. With ROCM_HOME set (and CUDA_HOME unset), PyTorch's HIP path
+# auto-hipifies .cu sources and dispatches to hipcc.
 rocm_paths = ["/opt/rocm", "/opt/rocm-7.0.1", "/opt/rocm-6.0.0"]
 for rocm_path in rocm_paths:
     if os.path.exists(rocm_path):
         os.environ["ROCM_HOME"] = rocm_path
-        # PyTorch's CUDAExtension uses CUDA_HOME - point it to ROCm for hipcc
-        if "CUDA_HOME" not in os.environ:
-            os.environ["CUDA_HOME"] = rocm_path
         break
 
 from setuptools import setup

@@ -11,6 +11,7 @@
 #include <ATen/cuda/CUDAContext.h>
 #include <hip/hip_runtime.h>
 #include <cmath>
+#include <cstdint>
 
 // Wave size abstraction for AMD/NVIDIA portability
 #ifdef __HIP_PLATFORM_AMD__
@@ -358,6 +359,18 @@ std::tuple<torch::Tensor, torch::Tensor> hip_compute_neighborlist_cell_list(
     auto device = positions.device();
     const size_t n_points = positions.size(0);
 
+    // V2 stores atom indices as int32 in several places: the per-atom
+    // `cell_indices`/`cell_atoms` tensors, and the packed `(uint32, uint32)`
+    // pair entries written by the kernel. Reject up front rather than silently
+    // truncating atom indices and producing wrong neighbor lists.
+    constexpr size_t kV2MaxAtoms = static_cast<size_t>(INT32_MAX);  // 2,147,483,647
+    TORCH_CHECK(n_points <= kV2MaxAtoms,
+                "hip_torch_nl V2 (cell_list) is limited to ", kV2MaxAtoms,
+                " atoms due to int32 indexing in the cell bookkeeping and pair "
+                "encoding; got ", n_points, ". To support larger systems, the "
+                "kernel needs cell_indices/cell_atoms widened to int64 and the "
+                "pair storage changed from uint2 to ulonglong2.");
+
     // Prepare box matrices on host
     double3 h_box[3], h_inv_box[3];
     bool h_periodic[3];
@@ -498,7 +511,18 @@ std::tuple<torch::Tensor, torch::Tensor> hip_compute_neighborlist_cell_list(
     size_t bytes_per_pair = 20;
     size_t max_initial_bytes = 2UL * 1024 * 1024 * 1024;  // 2GB initial limit
     size_t max_initial_pairs = max_initial_bytes / bytes_per_pair;
-    estimated_pairs = std::min(estimated_pairs, max_initial_pairs);
+    // NOTE: do NOT use std::min/std::max on size_t here. PyTorch's hipify
+    // rewrites `std::min(a, b)` to bare `::min(a, b)` in the generated .hip
+    // file so device code can use HIP's unqualified builtins. For (int, int)
+    // and (double, double) that's harmless, but `::min` has no size_t
+    // overload, so size_t operands resolve to the int-typed min and get
+    // silently truncated to int32. Observable symptom: the cap below stops
+    // being applied for n_atoms above ~21M, estimated_pairs wraps negative,
+    // and torch::empty is called with a huge bogus dimension. Use an explicit
+    // comparison so hipify has nothing to rewrite.
+    if (max_initial_pairs < estimated_pairs) {
+        estimated_pairs = max_initial_pairs;
+    }
 
     // Use int32 for pair indices - sufficient for up to 2^31 atoms, saves 50% memory
     auto d_pairs = torch::empty({static_cast<long>(estimated_pairs), 2}, options_int);
