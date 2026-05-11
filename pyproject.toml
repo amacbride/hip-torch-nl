@@ -27,8 +27,14 @@ classifiers = [
 ]
 dependencies = ["torch>=2.0"]
 
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
 [project.urls]
 Repository = "https://github.com/amacbride/hip-torch-nl"
 
 [tool.setuptools]
 packages = ["hip_torch_nl"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
